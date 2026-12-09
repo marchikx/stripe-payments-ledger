@@ -13,6 +13,8 @@ npm install && npm run verify
 
 Exports `createWebhookHandler`, `createEventLedger`, `createPaymentStateMachine`, memory `LedgerStore` / `WorkStore`, and fixtures under `fixtures/`.
 
+**Scope:** everything here is in process memory. The ledger, payment states, the work queue inside `createWebhookHandler` and its event-id dedupe all live in `Map`s, so a restart loses queued work and the record of events already seen. `LedgerStore` / `WorkStore` are the interfaces a database-backed store would implement; the handler does not take them yet. Run one process, or put the queue and dedupe in a shared store before scaling out.
+
 ```mermaid
 sequenceDiagram
   participant Stripe
@@ -30,4 +32,4 @@ Each note covers one failure on the payment path: how to reproduce it, the test,
 
 - [Partial refund marked as a full refund](docs/failure-notes/partial-refund-marked-full.md)
 
-MIT · Hire: https://github.com/marchikx/marchikx/issues/new?template=hire.md
+MIT — see [LICENSE](LICENSE).
