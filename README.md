@@ -24,4 +24,10 @@ sequenceDiagram
   Handler->>Handler: state transition
 ```
 
+## Failure notes
+
+Each note covers one failure on the payment path: how to reproduce it, the test, the fix, and what was left out.
+
+- [Partial refund marked as a full refund](docs/failure-notes/partial-refund-marked-full.md)
+
 MIT · Hire: https://github.com/marchikx/marchikx/issues/new?template=hire.md
