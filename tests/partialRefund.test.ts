@@ -89,4 +89,22 @@ describe("partial refunds (charge.refunded with amount_refunded < amount)", () =
     expect(handler.processWork(refund.workId)).toMatchObject({ state: "partially_refunded", outcome: "applied" });
     expect(sm.getState("pi_early")).toBe("partially_refunded");
   });
+
+  it("without a refunded flag, compares against the captured amount, not the authorised one", () => {
+    const { sm, handler, deliver, pay } = setup();
+    pay("pi_captured");
+    // Authorised 499.00, captured 300.00, all 300.00 refunded: that is a full refund.
+    const raw = event("evt_r9", "charge.refunded", { id: "ch_c", payment_intent: "pi_captured", amount: 49900, amount_captured: 30000, amount_refunded: 30000 });
+
+    expect(handler.processWork(deliver(raw).workId)).toMatchObject({ state: "refunded", outcome: "applied" });
+    expect(sm.getState("pi_captured")).toBe("refunded");
+  });
+
+  it("without a refunded flag, still sees a partial refund by amounts", () => {
+    const { handler, deliver, pay } = setup();
+    pay("pi_amounts");
+    const raw = event("evt_r10", "charge.refunded", { id: "ch_a", payment_intent: "pi_amounts", amount: 49900, amount_refunded: 5000 });
+
+    expect(handler.processWork(deliver(raw).workId)).toMatchObject({ state: "partially_refunded" });
+  });
 });
