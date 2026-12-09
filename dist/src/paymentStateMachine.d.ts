@@ -1,5 +1,5 @@
-export type PaymentState = "created" | "requires_action" | "paid" | "failed" | "refunded" | "disputed";
-export type PaymentTransitionEvent = "payment.requires_action" | "payment.paid" | "payment.failed" | "payment.refunded" | "payment.disputed";
+export type PaymentState = "created" | "requires_action" | "paid" | "failed" | "partially_refunded" | "refunded" | "disputed";
+export type PaymentTransitionEvent = "payment.requires_action" | "payment.paid" | "payment.failed" | "payment.partially_refunded" | "payment.refunded" | "payment.disputed";
 export declare class IllegalPaymentTransitionError extends Error {
     readonly paymentId: string;
     readonly from: PaymentState;
@@ -15,3 +15,15 @@ export type PaymentStateMachine = {
 };
 export declare function createPaymentStateMachine(): PaymentStateMachine;
 export declare function mapStripeEventToTransition(stripeType: string): PaymentTransitionEvent | null;
+type ChargeRefundFields = {
+    refunded?: unknown;
+    amount?: unknown;
+    amount_refunded?: unknown;
+};
+/**
+ * Like mapStripeEventToTransition, but reads the event object where the type alone is ambiguous.
+ * Stripe sends charge.refunded for partial refunds too; the Charge's `refunded` flag is true only
+ * once the whole amount is returned. Objects without refund fields keep the old full-refund meaning.
+ */
+export declare function resolveStripeTransition(stripeType: string, object?: ChargeRefundFields): PaymentTransitionEvent | null;
+export {};

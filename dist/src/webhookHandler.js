@@ -1,5 +1,5 @@
 import { createHmac, timingSafeEqual, randomUUID } from "node:crypto";
-import { canTransition, mapStripeEventToTransition, TARGET_STATE, } from "./paymentStateMachine.js";
+import { canTransition, resolveStripeTransition, TARGET_STATE } from "./paymentStateMachine.js";
 export class WebhookSignatureError extends Error {
     constructor(message) {
         super(message);
@@ -96,7 +96,8 @@ export function createWebhookHandler(ledger, stateMachine) {
                 throw new Error(`Ledger already holds ${body.id} but no work item exists`);
             }
             const workId = randomUUID();
-            queue.set(workId, { eventId: body.id, stripeType: body.type, paymentId, processed: false });
+            const transition = resolveStripeTransition(body.type, body.data?.object);
+            queue.set(workId, { eventId: body.id, stripeType: body.type, paymentId, transition, processed: false });
             workIdByEvent.set(body.id, workId);
             return { status: 202, workId, duplicate: false };
         },
@@ -109,7 +110,7 @@ export function createWebhookHandler(ledger, stateMachine) {
             if (work.processed) {
                 return { paymentId: work.paymentId, state: current, outcome: "noop" };
             }
-            const event = mapStripeEventToTransition(work.stripeType);
+            const event = work.transition;
             if (!event) {
                 work.processed = true;
                 return { paymentId: work.paymentId, state: current, outcome: "noop" };
@@ -123,7 +124,9 @@ export function createWebhookHandler(ledger, stateMachine) {
                 work.processed = true;
                 return { paymentId: work.paymentId, state: current, outcome: "noop" };
             }
-            const needsPriorSuccess = event === "payment.refunded" || event === "payment.disputed";
+            const needsPriorSuccess = event === "payment.refunded" ||
+                event === "payment.partially_refunded" ||
+                event === "payment.disputed";
             if (needsPriorSuccess && (current === "created" || current === "requires_action")) {
                 throw new OutOfOrderEventError(work.paymentId, current, work.stripeType);
             }

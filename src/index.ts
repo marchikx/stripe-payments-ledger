@@ -7,6 +7,7 @@ export {
 export {
   createPaymentStateMachine,
   mapStripeEventToTransition,
+  resolveStripeTransition,
   IllegalPaymentTransitionError,
   type PaymentState,
   type PaymentTransitionEvent,

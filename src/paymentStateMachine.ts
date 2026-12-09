@@ -3,6 +3,7 @@ export type PaymentState =
   | "requires_action"
   | "paid"
   | "failed"
+  | "partially_refunded"
   | "refunded"
   | "disputed";
 
@@ -10,6 +11,7 @@ export type PaymentTransitionEvent =
   | "payment.requires_action"
   | "payment.paid"
   | "payment.failed"
+  | "payment.partially_refunded"
   | "payment.refunded"
   | "payment.disputed";
 
@@ -27,6 +29,14 @@ const transitions: Record<
     "payment.failed": "failed",
   },
   paid: {
+    "payment.partially_refunded": "partially_refunded",
+    "payment.refunded": "refunded",
+    "payment.disputed": "disputed",
+  },
+  // Each further partial refund is its own event; the payment stays partially refunded
+  // until Stripe reports the whole amount returned.
+  partially_refunded: {
+    "payment.partially_refunded": "partially_refunded",
     "payment.refunded": "refunded",
     "payment.disputed": "disputed",
   },
@@ -57,6 +67,7 @@ export const TARGET_STATE: Record<PaymentTransitionEvent, PaymentState> = {
   "payment.requires_action": "requires_action",
   "payment.paid": "paid",
   "payment.failed": "failed",
+  "payment.partially_refunded": "partially_refunded",
   "payment.refunded": "refunded",
   "payment.disputed": "disputed",
 };
@@ -112,4 +123,33 @@ export function mapStripeEventToTransition(
     default:
       return null;
   }
+}
+
+type ChargeRefundFields = {
+  refunded?: unknown;
+  amount?: unknown;
+  amount_refunded?: unknown;
+};
+
+/**
+ * Like mapStripeEventToTransition, but reads the event object where the type alone is ambiguous.
+ * Stripe sends charge.refunded for partial refunds too; the Charge's `refunded` flag is true only
+ * once the whole amount is returned. Objects without refund fields keep the old full-refund meaning.
+ */
+export function resolveStripeTransition(
+  stripeType: string,
+  object: ChargeRefundFields = {}
+): PaymentTransitionEvent | null {
+  const event = mapStripeEventToTransition(stripeType);
+  if (event !== "payment.refunded") return event;
+  if (object.refunded === false) return "payment.partially_refunded";
+  if (
+    object.refunded === undefined &&
+    typeof object.amount === "number" &&
+    typeof object.amount_refunded === "number" &&
+    object.amount_refunded < object.amount
+  ) {
+    return "payment.partially_refunded";
+  }
+  return event;
 }

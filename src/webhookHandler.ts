@@ -1,11 +1,8 @@
 import { createHmac, timingSafeEqual, randomUUID } from "node:crypto";
 import type { EventLedger } from "./eventLedger.js";
 import type { PaymentState, PaymentStateMachine } from "./paymentStateMachine.js";
-import {
-  canTransition,
-  mapStripeEventToTransition,
-  TARGET_STATE,
-} from "./paymentStateMachine.js";
+import type { PaymentTransitionEvent } from "./paymentStateMachine.js";
+import { canTransition, resolveStripeTransition, TARGET_STATE } from "./paymentStateMachine.js";
 
 export class WebhookSignatureError extends Error {
   constructor(message: string) {
@@ -38,6 +35,8 @@ type WorkItem = {
   eventId: string;
   stripeType: string;
   paymentId: string;
+  /** Resolved at accept time from the event type and object (partial vs full refund). */
+  transition: PaymentTransitionEvent | null;
   processed: boolean;
 };
 
@@ -113,7 +112,15 @@ export function signStripePayload(
 type StripeEventBody = {
   id: string;
   type: string;
-  data?: { object?: { id?: string; payment_intent?: string } };
+  data?: {
+    object?: {
+      id?: string;
+      payment_intent?: string;
+      refunded?: unknown;
+      amount?: unknown;
+      amount_refunded?: unknown;
+    };
+  };
 };
 
 function extractPaymentId(body: StripeEventBody): string {
@@ -158,7 +165,8 @@ export function createWebhookHandler(
       }
 
       const workId = randomUUID();
-      queue.set(workId, { eventId: body.id, stripeType: body.type, paymentId, processed: false });
+      const transition = resolveStripeTransition(body.type, body.data?.object);
+      queue.set(workId, { eventId: body.id, stripeType: body.type, paymentId, transition, processed: false });
       workIdByEvent.set(body.id, workId);
       return { status: 202 as const, workId, duplicate: false };
     },
@@ -173,7 +181,7 @@ export function createWebhookHandler(
         return { paymentId: work.paymentId, state: current, outcome: "noop" };
       }
 
-      const event = mapStripeEventToTransition(work.stripeType);
+      const event = work.transition;
       if (!event) {
         work.processed = true;
         return { paymentId: work.paymentId, state: current, outcome: "noop" };
@@ -190,7 +198,10 @@ export function createWebhookHandler(
         return { paymentId: work.paymentId, state: current, outcome: "noop" };
       }
 
-      const needsPriorSuccess = event === "payment.refunded" || event === "payment.disputed";
+      const needsPriorSuccess =
+        event === "payment.refunded" ||
+        event === "payment.partially_refunded" ||
+        event === "payment.disputed";
       if (needsPriorSuccess && (current === "created" || current === "requires_action")) {
         throw new OutOfOrderEventError(work.paymentId, current, work.stripeType);
       }
