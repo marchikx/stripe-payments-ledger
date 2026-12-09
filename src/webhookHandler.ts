@@ -118,6 +118,7 @@ type StripeEventBody = {
       payment_intent?: string;
       refunded?: unknown;
       amount?: unknown;
+      amount_captured?: unknown;
       amount_refunded?: unknown;
     };
   };

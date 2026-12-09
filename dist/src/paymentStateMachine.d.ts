@@ -14,10 +14,15 @@ export type PaymentStateMachine = {
     listPayments: () => Map<string, PaymentState>;
 };
 export declare function createPaymentStateMachine(): PaymentStateMachine;
+/**
+ * Maps by event type only. charge.refunded always maps to a full refund here;
+ * use resolveStripeTransition, which also reads the Charge, to tell partial from full.
+ */
 export declare function mapStripeEventToTransition(stripeType: string): PaymentTransitionEvent | null;
 type ChargeRefundFields = {
     refunded?: unknown;
     amount?: unknown;
+    amount_captured?: unknown;
     amount_refunded?: unknown;
 };
 /**

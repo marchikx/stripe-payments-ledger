@@ -72,6 +72,10 @@ export function createPaymentStateMachine() {
         },
     };
 }
+/**
+ * Maps by event type only. charge.refunded always maps to a full refund here;
+ * use resolveStripeTransition, which also reads the Charge, to tell partial from full.
+ */
 export function mapStripeEventToTransition(stripeType) {
     switch (stripeType) {
         case "payment_intent.requires_action":
@@ -99,10 +103,13 @@ export function resolveStripeTransition(stripeType, object = {}) {
         return event;
     if (object.refunded === false)
         return "payment.partially_refunded";
+    // Without the flag, compare with what was captured: a charge captured for less than authorised
+    // is fully refunded once the captured amount is returned.
+    const captured = typeof object.amount_captured === "number" ? object.amount_captured : object.amount;
     if (object.refunded === undefined &&
-        typeof object.amount === "number" &&
+        typeof captured === "number" &&
         typeof object.amount_refunded === "number" &&
-        object.amount_refunded < object.amount) {
+        object.amount_refunded < captured) {
         return "payment.partially_refunded";
     }
     return event;
