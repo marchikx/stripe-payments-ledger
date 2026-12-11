@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/marchikx/stripe-payments-ledger/actions/workflows/ci.yml/badge.svg)](https://github.com/marchikx/stripe-payments-ledger/actions/workflows/ci.yml)
 
-**Problem it attacks:** Stripe webhooks processed on the request thread → timeouts, events applied twice, tangled retries.  
+**Problem:** Stripe webhooks processed on the request thread → timeouts, events applied twice, tangled retries.  
 **Shape:** verify signature → append idempotent ledger → return **202** + `workId` → `processWork` applies payment state.
 
 **See it:** button “Accept a payment” on https://marchikx.github.io/ops-hq-demo/
