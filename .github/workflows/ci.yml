@@ -30,5 +30,5 @@ jobs:
       - run: npm ci
       - run: npm run verify
       - name: Postgres tests ran (not skipped)
-        run: npx vitest run tests/postgresPaymentStore.integration.test.ts --reporter=verbose | tee pg.log && ! grep -q "skipped" pg.log
+        run: set -o pipefail; npx vitest run tests/postgresPaymentStore.integration.test.ts --reporter=verbose | tee pg.log && ! grep -q "skipped" pg.log
       - run: npm run build
