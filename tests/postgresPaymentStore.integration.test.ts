@@ -85,4 +85,17 @@ describe.skipIf(!url)("PostgresPaymentStore (real Postgres)", () => {
     expect(rows[0].processed).toBe(false);
     expect(await handler.getState("pi_pg_5")).toBeUndefined();
   });
+
+  it("refunds whose payment never arrived do not starve a newer payment", async () => {
+    const handler = createDurableWebhookHandler(new PostgresPaymentStore(pool));
+    const send = (raw: string) => handler.handleStripeWebhook(raw, signStripePayload(raw, SECRET), SECRET);
+    for (let i = 0; i < 5; i += 1) {
+      await send(event(`evt_pg_orphan_${i}`, "charge.refunded", { id: `ch_o${i}`, payment_intent: `pi_gone_${i}`, refunded: true }));
+    }
+    await send(event("evt_pg_new", "payment_intent.succeeded", { id: "pi_pg_new" }));
+
+    const results = await handler.drainPending(2);
+
+    expect(results.map((r) => [r.paymentId, r.outcome])).toEqual([["pi_pg_new", "applied"]]);
+  });
 });

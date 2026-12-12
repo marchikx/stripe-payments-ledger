@@ -109,10 +109,10 @@ export class PostgresPaymentStore implements PaymentStore {
     }
   }
 
-  async pendingWorkIds(limit: number): Promise<string[]> {
+  async pendingWorkIds(limit: number, offset = 0): Promise<string[]> {
     const { rows } = await this.pool.query<{ work_id: string }>(
-      "SELECT work_id FROM stripe_events WHERE NOT processed ORDER BY accepted_at, event_id LIMIT $1",
-      [limit],
+      "SELECT work_id FROM stripe_events WHERE NOT processed ORDER BY accepted_at, event_id LIMIT $1 OFFSET $2",
+      [limit, offset],
     );
     return rows.map((r) => r.work_id);
   }

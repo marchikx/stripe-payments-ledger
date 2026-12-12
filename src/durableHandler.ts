@@ -28,8 +28,8 @@ export interface PaymentStore {
    * If `decide` throws, nothing is stored and the work stays pending.
    */
   apply(workId: string, decide: (current: PaymentState, work: StoredWork) => WorkDecision): Promise<WorkResult>;
-  /** Work accepted but not yet processed, oldest first. */
-  pendingWorkIds(limit: number): Promise<string[]>;
+  /** Work accepted but not yet processed, oldest first, skipping the first `offset` of them. */
+  pendingWorkIds(limit: number, offset?: number): Promise<string[]>;
   getState(paymentId: string): Promise<PaymentState | undefined>;
 }
 
@@ -39,8 +39,10 @@ export type DurableWebhookHandler = {
   handleStripeWebhook(rawBody: string, signature: string, secret: string, options?: VerifyOptions): Promise<WebhookAck>;
   processWork(workId: string): Promise<WorkResult>;
   /**
-   * Applies pending work, oldest first; run it on start-up and on a timer. Events that arrived before
-   * the state they need (a refund before its payment) stay pending for the next pass.
+   * Applies up to `limit` pending items, oldest first; run it on start-up and on a timer. Events that
+   * arrived before the state they need (a refund before its payment) stay pending for the next pass and
+   * are paged past, so they cannot starve newer work. Any other error does not stop the pass; the
+   * errors are thrown together as an AggregateError once the pass is over.
    */
   drainPending(limit?: number): Promise<DrainResult[]>;
   getState(paymentId: string): Promise<PaymentState | undefined>;
@@ -57,12 +59,25 @@ export function createDurableWebhookHandler(store: PaymentStore = createMemoryPa
     processWork,
     async drainPending(limit = 100) {
       const results: DrainResult[] = [];
-      for (const workId of await store.pendingWorkIds(limit)) {
-        try {
-          results.push({ workId, ...(await processWork(workId)) });
-        } catch (err) {
-          if (!(err instanceof OutOfOrderEventError)) throw err;
+      const errors: unknown[] = [];
+      const seen = new Set<string>();
+      let leftPending = 0;
+      while (results.length < limit) {
+        const page = (await store.pendingWorkIds(limit, leftPending)).filter((id) => !seen.has(id));
+        if (page.length === 0) break;
+        for (const workId of page) {
+          seen.add(workId);
+          try {
+            results.push({ workId, ...(await processWork(workId)) });
+          } catch (err) {
+            leftPending += 1;
+            if (!(err instanceof OutOfOrderEventError)) errors.push(err);
+          }
+          if (results.length >= limit) break;
         }
+      }
+      if (errors.length > 0) {
+        throw new AggregateError(errors, `${errors.length} pending work item(s) failed; the rest were applied`);
       }
       return results;
     },
@@ -94,8 +109,8 @@ export function createMemoryPaymentStore(): PaymentStore {
       byWorkId.set(workId, { ...work, processed: true });
       return { paymentId: work.paymentId, state: decision.state, outcome: decision.outcome };
     },
-    async pendingWorkIds(limit) {
-      return [...byWorkId.values()].filter((w) => !w.processed).slice(0, limit).map((w) => w.workId);
+    async pendingWorkIds(limit, offset = 0) {
+      return [...byWorkId.values()].filter((w) => !w.processed).slice(offset, offset + limit).map((w) => w.workId);
     },
     async getState(paymentId) {
       return states.get(paymentId);

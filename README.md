@@ -41,11 +41,11 @@ const ack = await ledger.handleStripeWebhook(rawBody, req.headers["stripe-signat
 await ledger.drainPending();
 ```
 
-An event that arrives before the state it needs (a refund before its payment) stays pending and is applied on a later pass. `pg` is not a dependency: the store takes anything with `query()` and `connect()`.
+An event that arrives before the state it needs (a refund before its payment) stays pending and is applied on a later pass; the pass pages past it, so a refund whose payment never comes does not hold up newer events. If one item fails for another reason, the rest are still applied and the errors are thrown together as an `AggregateError`. `pg` is not a dependency: the store takes anything with `query()` and `connect()`.
 
 Tested: [`tests/restartAfterAccept.test.ts`](tests/restartAfterAccept.test.ts) reproduces the restart (the in-process handler loses the payment; the memory store loses it too) and [`tests/postgresPaymentStore.integration.test.ts`](tests/postgresPaymentStore.integration.test.ts) shows a second process on the same database applying it once, 5 simultaneous deliveries making one work item, and 10 workers applying one item once.
 
-**Scope:** the sync handler and the memory store keep everything in process memory; use them for one process and for tests. Not covered: amounts and currency (states only), Stripe events beyond payment intents, refunds and disputes, and retention of old `stripe_events` rows.
+**Scope:** the sync handler and the memory store keep everything in process memory; use them for one process and for tests. Handled, as payment states: `payment_intent.requires_action`, `.succeeded`, `.payment_failed`, `charge.refunded` (full or partial) and `charge.dispute.created`. Not covered: amounts and currency (states only), other Stripe objects (subscriptions, invoices, payouts), and retention of old `stripe_events` rows.
 
 Also exported: `createEventLedger`, `createPaymentStateMachine`, `reconcile`, memory `LedgerStore` / `WorkStore`, and a fixture under `fixtures/`.
 
