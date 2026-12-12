@@ -1,0 +1,18 @@
+Checking for new versions...
+
+A newer version of the Stripe CLI is available, please update to: v1.56.3
+Getting ready...
+2026-12-12 22:58:19   --> payment_intent.succeeded [evt_3UlyJ4PsZwITrYk80R5a2oen]
+2026-12-12 22:58:20  <--  [202] POST http://localhost:4242/webhook [evt_3UlyJ4PsZwITrYk80R5a2oen]
+2026-12-12 22:58:29   --> charge.refunded [evt_3UlyJ4PsZwITrYk80hx83pJB]
+2026-12-12 22:58:29  <--  [202] POST http://localhost:4242/webhook [evt_3UlyJ4PsZwITrYk80hx83pJB]
+2026-12-12 22:58:38   --> charge.refunded [evt_3UlyJ4PsZwITrYk80h0JyfKz]
+2026-12-12 22:58:38  <--  [202] POST http://localhost:4242/webhook [evt_3UlyJ4PsZwITrYk80h0JyfKz]
+2026-12-12 22:58:53   --> payment_intent.succeeded [evt_3UlyJ4PsZwITrYk80R5a2oen]
+2026-12-12 22:58:53  <--  [202] POST http://localhost:4242/webhook [evt_3UlyJ4PsZwITrYk80R5a2oen]
+2026-12-12 22:59:02   --> payment_intent.payment_failed [evt_3UlyJlPsZwITrYk81VuYnPK9]
+2026-12-12 22:59:02  <--  [202] POST http://localhost:4242/webhook [evt_3UlyJlPsZwITrYk81VuYnPK9]
+2026-12-12 22:59:13   --> payment_intent.succeeded [evt_3UlyJwPsZwITrYk81Kn09eQa]
+2026-12-12 22:59:13  <--  [202] POST http://localhost:4242/webhook [evt_3UlyJwPsZwITrYk81Kn09eQa]
+2026-12-12 22:59:14   --> charge.dispute.created [evt_1UlyJxPsZwITrYk8mtvJ7zbG]
+2026-12-12 22:59:14  <--  [202] POST http://localhost:4242/webhook [evt_1UlyJxPsZwITrYk8mtvJ7zbG]

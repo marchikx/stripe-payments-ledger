@@ -60,6 +60,23 @@ sequenceDiagram
   Handler->>Handler: state transition
 ```
 
+## Run against a real Stripe account (test mode)
+
+The tests sign their own events. This run takes them from Stripe instead: real API calls in test mode, real event payloads and signatures forwarded by `stripe listen`, handled by `createDurableWebhookHandler` in [`examples/stripe-test-mode/receiver.mjs`](examples/stripe-test-mode/receiver.mjs). Script: [`examples/stripe-test-mode/run.sh`](examples/stripe-test-mode/run.sh) (needs `stripe login` and `npm run build`).
+
+Run of 2026-12-12 ([log](examples/stripe-test-mode/evidence/run-2026-12-12T21-58-06Z.jsonl), [what `stripe listen` forwarded](examples/stripe-test-mode/evidence/listen-2026-12-12T21-58-06Z.log)):
+
+| Step in Stripe | Event received | State after |
+|---|---|---|
+| EUR 20.00 card payment | `payment_intent.succeeded` | `paid` |
+| Refund EUR 5.00 of it | `charge.refunded` | `partially_refunded` |
+| Refund the other EUR 15.00 | `charge.refunded` | `refunded` |
+| Stripe sends the first event again (`stripe events resend`) | same event id | 202, `duplicate: true`, not applied again |
+| Declined card (`pm_card_chargeDeclined`) | `payment_intent.payment_failed` | `failed` |
+| Payment the cardholder disputes (`pm_card_createDispute`) | `payment_intent.succeeded`, then `charge.dispute.created` | `paid`, then `disputed` |
+
+Every delivery got 202 and every signature verified. Not exercised here: the Postgres store (CI covers it), live mode, and Stripe retrying a delivery that failed.
+
 ## Failure notes
 
 Each note covers one failure on the payment path: how to reproduce it, the test, the fix, and what was left out.

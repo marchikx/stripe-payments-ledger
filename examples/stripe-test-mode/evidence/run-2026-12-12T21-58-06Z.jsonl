@@ -1,0 +1,22 @@
+{"at":"2026-12-12T21:58:08.577Z","kind":"listening","port":4242}
+{"at":"2026-12-12T21:58:16Z","kind":"step","what":"1. card payment of EUR 20.00 succeeds"}
+{"at":"2026-12-12T21:58:20.045Z","kind":"ack","eventId":"evt_3UlyJ4PsZwITrYk80R5a2oen","type":"payment_intent.succeeded","duplicate":false}
+{"at":"2026-12-12T21:58:20.047Z","kind":"applied","eventId":"evt_3UlyJ4PsZwITrYk80R5a2oen","paymentId":"pi_3UlyJ4PsZwITrYk80R1culqT","outcome":"applied","state":"paid"}
+{"at":"2026-12-12T21:58:26Z","kind":"step","what":"2. partial refund EUR 5.00 of pi_3UlyJ4PsZwITrYk80R1culqT"}
+{"at":"2026-12-12T21:58:29.128Z","kind":"ack","eventId":"evt_3UlyJ4PsZwITrYk80hx83pJB","type":"charge.refunded","duplicate":false}
+{"at":"2026-12-12T21:58:29.129Z","kind":"applied","eventId":"evt_3UlyJ4PsZwITrYk80hx83pJB","paymentId":"pi_3UlyJ4PsZwITrYk80R1culqT","outcome":"applied","state":"partially_refunded"}
+{"at":"2026-12-12T21:58:35Z","kind":"step","what":"3. refund of the remaining EUR 15.00 of pi_3UlyJ4PsZwITrYk80R1culqT"}
+{"at":"2026-12-12T21:58:38.776Z","kind":"ack","eventId":"evt_3UlyJ4PsZwITrYk80h0JyfKz","type":"charge.refunded","duplicate":false}
+{"at":"2026-12-12T21:58:38.777Z","kind":"applied","eventId":"evt_3UlyJ4PsZwITrYk80h0JyfKz","paymentId":"pi_3UlyJ4PsZwITrYk80R1culqT","outcome":"applied","state":"refunded"}
+{"at":"2026-12-12T21:58:45Z","kind":"step","what":"4. Stripe delivers the first payment event again (resend)"}
+{"at":"2026-12-12T21:58:53.643Z","kind":"ack","eventId":"evt_3UlyJ4PsZwITrYk80R5a2oen","type":"payment_intent.succeeded","duplicate":true}
+{"at":"2026-12-12T21:59:00Z","kind":"step","what":"5. a card payment that is declined"}
+{"at":"2026-12-12T21:59:02.684Z","kind":"ack","eventId":"evt_3UlyJlPsZwITrYk81VuYnPK9","type":"payment_intent.payment_failed","duplicate":false}
+{"at":"2026-12-12T21:59:02.685Z","kind":"applied","eventId":"evt_3UlyJlPsZwITrYk81VuYnPK9","paymentId":"pi_3UlyJlPsZwITrYk81cby7k0M","outcome":"applied","state":"failed"}
+{"at":"2026-12-12T21:59:09Z","kind":"step","what":"6. a payment that the cardholder disputes"}
+{"at":"2026-12-12T21:59:13.954Z","kind":"ack","eventId":"evt_3UlyJwPsZwITrYk81Kn09eQa","type":"payment_intent.succeeded","duplicate":false}
+{"at":"2026-12-12T21:59:13.955Z","kind":"applied","eventId":"evt_3UlyJwPsZwITrYk81Kn09eQa","paymentId":"pi_3UlyJwPsZwITrYk81FbJp0QB","outcome":"applied","state":"paid"}
+{"at":"2026-12-12T21:59:14.155Z","kind":"ack","eventId":"evt_1UlyJxPsZwITrYk8mtvJ7zbG","type":"charge.dispute.created","duplicate":false}
+{"at":"2026-12-12T21:59:14.156Z","kind":"applied","eventId":"evt_1UlyJxPsZwITrYk8mtvJ7zbG","paymentId":"pi_3UlyJwPsZwITrYk81FbJp0QB","outcome":"applied","state":"disputed"}
+{"at":"2026-12-12T21:59:26Z","kind":"step","what":"final states"}
+{"pi_3UlyJ4PsZwITrYk80R1culqT":"refunded","pi_3UlyJlPsZwITrYk81cby7k0M":"failed","pi_3UlyJwPsZwITrYk81FbJp0QB":"disputed"}
