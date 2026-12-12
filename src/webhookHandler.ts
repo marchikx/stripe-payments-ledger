@@ -138,6 +138,57 @@ function extractPaymentId(body: StripeEventBody): string {
   throw new Error("Unable to resolve payment id from event");
 }
 
+/** A verified Stripe event, reduced to what the worker needs. */
+export type AcceptedEvent = {
+  eventId: string;
+  stripeType: string;
+  paymentId: string;
+  /** Resolved at accept time from the event type and object (partial vs full refund). */
+  transition: PaymentTransitionEvent | null;
+  payload: Record<string, unknown>;
+};
+
+/** Parses a verified raw body. Throws when the payment id cannot be found. */
+export function parseStripeEvent(rawBody: string): AcceptedEvent {
+  const body = JSON.parse(rawBody) as StripeEventBody;
+  const paymentId = extractPaymentId(body);
+  return {
+    eventId: body.id,
+    stripeType: body.type,
+    paymentId,
+    transition: resolveStripeTransition(body.type, body.data?.object),
+    payload: (body.data?.object ?? {}) as Record<string, unknown>,
+  };
+}
+
+export type WorkDecision = { state: PaymentState; outcome: WorkOutcome };
+
+/**
+ * What applying one event does to a payment in state `current`. Pure: the caller stores the result.
+ * Throws OutOfOrderEventError when the event depends on a state the payment has not reached yet.
+ */
+export function decideWork(
+  current: PaymentState,
+  work: Pick<AcceptedEvent, "transition" | "paymentId" | "stripeType">
+): WorkDecision {
+  const event = work.transition;
+  if (!event) return { state: current, outcome: "noop" };
+  if (canTransition(current, event)) return { state: TARGET_STATE[event], outcome: "applied" };
+  if (TARGET_STATE[event] === current) return { state: current, outcome: "noop" };
+  const needsPriorSuccess =
+    event === "payment.refunded" ||
+    event === "payment.partially_refunded" ||
+    event === "payment.disputed";
+  if (needsPriorSuccess && (current === "created" || current === "requires_action")) {
+    throw new OutOfOrderEventError(work.paymentId, current, work.stripeType);
+  }
+  return { state: current, outcome: "ignored_stale" };
+}
+
+/**
+ * In-process handler: the work queue lives in this object, so it is lost with the process.
+ * Use createDurableWebhookHandler with a database-backed PaymentStore when that matters.
+ */
 export function createWebhookHandler(
   ledger: EventLedger,
   stateMachine: PaymentStateMachine
@@ -149,26 +200,30 @@ export function createWebhookHandler(
     handleStripeWebhook(rawBody, signature, secret, options) {
       verifyStripeSignature(rawBody, signature, secret, options);
 
-      const body = JSON.parse(rawBody) as StripeEventBody;
-      const existing = workIdByEvent.get(body.id);
+      const accepted = parseStripeEvent(rawBody);
+      const existing = workIdByEvent.get(accepted.eventId);
       if (existing) {
         return { status: 202 as const, workId: existing, duplicate: true };
       }
 
-      const paymentId = extractPaymentId(body);
-      const appended = ledger.appendEvent(body.id, body.type, {
-        paymentId,
-        stripeType: body.type,
-        raw: body.data?.object ?? {},
+      const appended = ledger.appendEvent(accepted.eventId, accepted.stripeType, {
+        paymentId: accepted.paymentId,
+        stripeType: accepted.stripeType,
+        raw: accepted.payload,
       });
       if (!appended) {
-        throw new Error(`Ledger already holds ${body.id} but no work item exists`);
+        throw new Error(`Ledger already holds ${accepted.eventId} but no work item exists`);
       }
 
       const workId = randomUUID();
-      const transition = resolveStripeTransition(body.type, body.data?.object);
-      queue.set(workId, { eventId: body.id, stripeType: body.type, paymentId, transition, processed: false });
-      workIdByEvent.set(body.id, workId);
+      queue.set(workId, {
+        eventId: accepted.eventId,
+        stripeType: accepted.stripeType,
+        paymentId: accepted.paymentId,
+        transition: accepted.transition,
+        processed: false,
+      });
+      workIdByEvent.set(accepted.eventId, workId);
       return { status: 202 as const, workId, duplicate: false };
     },
 
@@ -181,34 +236,13 @@ export function createWebhookHandler(
       if (work.processed) {
         return { paymentId: work.paymentId, state: current, outcome: "noop" };
       }
-
-      const event = work.transition;
-      if (!event) {
-        work.processed = true;
-        return { paymentId: work.paymentId, state: current, outcome: "noop" };
-      }
-
-      if (canTransition(current, event)) {
-        const state = stateMachine.transition(work.paymentId, event);
-        work.processed = true;
-        return { paymentId: work.paymentId, state, outcome: "applied" };
-      }
-
-      if (TARGET_STATE[event] === current) {
-        work.processed = true;
-        return { paymentId: work.paymentId, state: current, outcome: "noop" };
-      }
-
-      const needsPriorSuccess =
-        event === "payment.refunded" ||
-        event === "payment.partially_refunded" ||
-        event === "payment.disputed";
-      if (needsPriorSuccess && (current === "created" || current === "requires_action")) {
-        throw new OutOfOrderEventError(work.paymentId, current, work.stripeType);
-      }
-
+      const decision = decideWork(current, work);
+      const state =
+        decision.outcome === "applied" && work.transition
+          ? stateMachine.transition(work.paymentId, work.transition)
+          : decision.state;
       work.processed = true;
-      return { paymentId: work.paymentId, state: current, outcome: "ignored_stale" };
+      return { paymentId: work.paymentId, state, outcome: decision.outcome };
     },
   };
 }

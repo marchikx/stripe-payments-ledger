@@ -26,7 +26,27 @@ export {
   type WorkOutcome,
   type WorkResult,
   type VerifyOptions,
+  parseStripeEvent,
+  decideWork,
+  type AcceptedEvent,
+  type WorkDecision,
 } from "./webhookHandler.js";
+
+export {
+  createDurableWebhookHandler,
+  createMemoryPaymentStore,
+  type PaymentStore,
+  type StoredWork,
+  type DurableWebhookHandler,
+  type DrainResult,
+} from "./durableHandler.js";
+
+export {
+  PostgresPaymentStore,
+  PAYMENT_STORE_SCHEMA_SQL,
+  type PoolLike,
+  type Queryable,
+} from "./postgresPaymentStore.js";
 
 export { reconcile, type ReconcileResult } from "./reconcile.js";
 
