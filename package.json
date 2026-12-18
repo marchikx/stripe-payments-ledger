@@ -1,6 +1,6 @@
 {
   "name": "stripe-payments-ledger",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "description": "Stripe webhook 202-to-worker ledger with idempotent payment state machine",
   "keywords": [
     "stripe",
