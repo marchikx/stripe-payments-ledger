@@ -2,6 +2,25 @@
   "name": "stripe-payments-ledger",
   "version": "1.2.0",
   "description": "Stripe webhook 202-to-worker ledger with idempotent payment state machine",
+  "keywords": [
+    "stripe",
+    "webhook",
+    "payments",
+    "idempotency",
+    "ledger",
+    "state-machine",
+    "postgres"
+  ],
+  "homepage": "https://github.com/marchikx/stripe-payments-ledger#readme",
+  "bugs": {
+    "url": "https://github.com/marchikx/stripe-payments-ledger/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/marchikx/stripe-payments-ledger.git"
+  },
+  "license": "MIT",
+  "author": "Andrii Marchuk (https://github.com/marchikx)",
   "type": "module",
   "main": "./dist/src/index.js",
   "types": "./dist/src/index.d.ts",
@@ -13,21 +32,24 @@
     }
   },
   "files": [
-    "src",
-    "dist",
+    "dist/src",
     "README.md",
     "LICENSE"
   ],
   "scripts": {
-    "build": "tsc",
+    "clean": "node -e \"import('node:fs').then(fs => fs.rmSync('dist', { recursive: true, force: true }))\"",
+    "build": "npm run clean && tsc -p tsconfig.build.json",
     "prepare": "npm run build",
+    "prepublishOnly": "npm run verify && npm run build && node scripts/check-pack.mjs",
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
     "verify": "npm run typecheck && npm run test"
   },
-  "license": "MIT",
   "engines": {
     "node": ">=18"
+  },
+  "publishConfig": {
+    "access": "public"
   },
   "devDependencies": {
     "@types/node": "^26.6.11",
