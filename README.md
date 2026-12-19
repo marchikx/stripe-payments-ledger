@@ -1,6 +1,10 @@
 # stripe-payments-ledger — accept now, apply later
 
-[![CI](https://github.com/marchikx/stripe-payments-ledger/actions/workflows/ci.yml/badge.svg)](https://github.com/marchikx/stripe-payments-ledger/actions/workflows/ci.yml)
+[![CI](https://github.com/marchikx/stripe-payments-ledger/actions/workflows/ci.yml/badge.svg)](https://github.com/marchikx/stripe-payments-ledger/actions/workflows/ci.yml) [![npm](https://img.shields.io/npm/v/stripe-payments-ledger.svg)](https://www.npmjs.com/package/stripe-payments-ledger)
+
+```bash
+npm install stripe-payments-ledger
+```
 
 **Problem:** Stripe webhooks processed on the request thread → timeouts, events applied twice, tangled retries.  
 **Shape:** verify signature → store the event once → return **202** + `workId` → a worker applies the payment state.
